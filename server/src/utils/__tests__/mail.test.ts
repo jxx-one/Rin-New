@@ -62,6 +62,15 @@ describe("mail utils", () => {
     expect(normalizeJxxMailBaseUrl("https://mail.example.com")).toBe("https://mail.example.com");
   });
 
+  it("accepts numeric account id and template id from stored config", async () => {
+    const config = await resolveMailConfig(createConfigReader({
+      "mail.account_id": 12,
+      "mail.verify_template_id": 1,
+    }), {});
+    expect(config.accountId).toBe("12");
+    expect(config.verifyTemplateId).toBe("1");
+  });
+
   it("ignores legacy Resend and Cloud Mail URLs", async () => {
     const resend = await resolveMailConfig(
       createConfigReader({ "mail.api_url": "https://api.resend.com/emails" }),

@@ -109,16 +109,22 @@ export function bindMailFetch(env: unknown) {
 }
 
 function normalizeOptionalString(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
   }
-  const trimmed = value.trim();
-  return trimmed ? trimmed : undefined;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  return undefined;
 }
 
 function normalizeString(value: unknown, fallback: string): string {
   if (typeof value === "string") {
     return value.trim();
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
   }
   return fallback;
 }
