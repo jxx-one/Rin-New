@@ -238,6 +238,9 @@ describe("mail utils", () => {
       if (url.includes("/api/template/detail")) {
         return jsonResponse({ code: 501, message: "template not exist" });
       }
+      if (url.endsWith("/api/template/list")) {
+        return jsonResponse({ code: 200, data: [] });
+      }
       if (url.endsWith("/api/email/send")) {
         sentBody = JSON.parse(String(init?.body));
         return jsonResponse({ code: 200, data: [] });
@@ -256,6 +259,56 @@ describe("mail utils", () => {
     expect(result.templateApplied).toBe(false);
     expect(sentBody.subject).toBe("builtin");
     expect(sentBody.content).toBe("<p>builtin</p>");
+  });
+
+  it("auto-selects a verification template when the configured id is missing", async () => {
+    let sentBody: any;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/login")) {
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
+      }
+      if (url.includes("/api/template/detail") && url.includes("templateId=99")) {
+        return jsonResponse({ code: 501, message: "template not exist" });
+      }
+      if (url.endsWith("/api/template/list")) {
+        return jsonResponse({
+          code: 200,
+          data: [
+            { templateId: 7, name: "Rin 验证码", subject: "【{{siteName}}】验证码" },
+            { templateId: 8, name: "普通模板", subject: "Hello" },
+          ],
+        });
+      }
+      if (url.includes("/api/template/detail") && url.includes("templateId=7")) {
+        return jsonResponse({
+          code: 200,
+          data: {
+            templateId: 7,
+            subject: "验证码 {{code}}",
+            content: "<p>UI {{code}}</p>",
+            text: "UI {{code}}",
+          },
+        });
+      }
+      if (url.endsWith("/api/email/send")) {
+        sentBody = JSON.parse(String(init?.body));
+        return jsonResponse({ code: 200, data: [] });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await sendMail(createMailConfig({ verifyTemplateId: "99" }), {
+      subject: "fallback",
+      html: "<p>fallback</p>",
+      useTemplate: true,
+      templateData: { code: "123456" },
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.templateApplied).toBe(true);
+    expect(sentBody.subject).toBe("验证码 123456");
+    expect(sentBody.content).toBe("<p>UI 123456</p>");
   });
 
   it("lists templates from the configured jxx-mail account", async () => {

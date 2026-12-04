@@ -415,6 +415,79 @@ async function fetchJxxMailTemplate(
   }
 }
 
+async function fetchJxxMailTemplateList(
+  config: MailConfig,
+  token: string,
+): Promise<{
+  templates: MailTemplateSummary[];
+  error?: string;
+  details?: string;
+  status?: number;
+}> {
+  try {
+    const response = await mailFetch(`${normalizeJxxMailBaseUrl(config.apiUrl)}/api/template/list`, {
+      method: "GET",
+      headers: { Authorization: token },
+    });
+    const { json, text } = await readJxxMailResponse(response);
+    if (
+      !response.ok
+      || (typeof json?.code === "number" && json.code !== 200)
+      || !Array.isArray(json?.data)
+    ) {
+      return {
+        templates: [],
+        error: json?.message || `jxx-mail template list failed with status ${response.status}`,
+        details: text,
+        status: response.status,
+      };
+    }
+
+    const templates = (json.data as JxxMailTemplate[])
+      .map((item) => ({
+        templateId: Number(item.templateId) || 0,
+        name: String(item.name ?? ""),
+        subject: String(item.subject ?? ""),
+      }))
+      .filter((item) => item.templateId > 0);
+
+    return { templates };
+  } catch (error) {
+    return {
+      templates: [],
+      error: error instanceof Error ? error.message : "jxx-mail template list failed",
+    };
+  }
+}
+
+/**
+ * 验证码模板解析：优先使用配置的 ID；ID 错误或未配置时，
+ * 自动从当前账号的模板里挑一个名称/主题包含“验证码”的模板。
+ * 这样管理员不需要手动查找模板 ID，也能兼容数字/字符串配置。
+ */
+async function resolveVerificationTemplate(
+  config: MailConfig,
+  token: string,
+): Promise<JxxMailTemplate | null> {
+  if (config.verifyTemplateId) {
+    const configured = await fetchJxxMailTemplate(config, token, config.verifyTemplateId);
+    if (configured) {
+      return configured;
+    }
+  }
+
+  const list = await fetchJxxMailTemplateList(config, token);
+  if (list.error || list.templates.length === 0) {
+    return null;
+  }
+
+  const preferred = list.templates.find((item) =>
+    /验证码|verification|verify|code/i.test(`${item.name} ${item.subject}`),
+  ) ?? list.templates[0];
+
+  return fetchJxxMailTemplate(config, token, String(preferred.templateId));
+}
+
 export async function listMailTemplates(
   config: MailConfig,
 ): Promise<{
@@ -444,40 +517,11 @@ export async function listMailTemplates(
     return { success: false, error: login.error, details: login.details, status: login.status };
   }
 
-  try {
-    const response = await mailFetch(`${normalizeJxxMailBaseUrl(config.apiUrl)}/api/template/list`, {
-      method: "GET",
-      headers: { Authorization: login.token },
-    });
-    const { json, text } = await readJxxMailResponse(response);
-    if (
-      !response.ok
-      || (typeof json?.code === "number" && json.code !== 200)
-      || !Array.isArray(json?.data)
-    ) {
-      return {
-        success: false,
-        error: json?.message || `jxx-mail template list failed with status ${response.status}`,
-        details: text,
-        status: response.status,
-      };
-    }
-
-    const templates = (json.data as JxxMailTemplate[])
-      .map((item) => ({
-        templateId: Number(item.templateId) || 0,
-        name: String(item.name ?? ""),
-        subject: String(item.subject ?? ""),
-      }))
-      .filter((item) => item.templateId > 0);
-
-    return { success: true, templates };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "jxx-mail template list failed",
-    };
+  const list = await fetchJxxMailTemplateList(config, login.token);
+  if (list.error) {
+    return { success: false, error: list.error, details: list.details, status: list.status };
   }
+  return { success: true, templates: list.templates };
 }
 
 export function buildMailRequest(
@@ -570,9 +614,9 @@ export async function sendMail(config: MailConfig, message: MailMessage): Promis
   }
 
   let templateApplied: boolean | undefined;
-  if (message.useTemplate && config.verifyTemplateId) {
+  if (message.useTemplate) {
     templateApplied = false;
-    const template = await fetchJxxMailTemplate(config, login.token, config.verifyTemplateId);
+    const template = await resolveVerificationTemplate(config, login.token);
     if (template) {
       message = applyMailTemplate(template, message);
       templateApplied = true;
