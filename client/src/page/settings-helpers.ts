@@ -231,20 +231,29 @@ export type MailSettingsValue = {
   accountId: string;
   fromName: string;
   to: string;
+  verifyTemplateId: string;
   notifyComment: boolean;
   notifyFriend: boolean;
   notifyFeed: boolean;
 };
 
-const DEFAULT_MAIL_API_URL = "https://skymail.ink";
+// jxx-mail 是自部署项目，没有公共默认站点；未填写时保持为空，由管理员填写自己的地址。
+const DEFAULT_MAIL_API_URL = "";
+const LEGACY_MAIL_SITE_URLS = ["https://api.resend.com", "https://skymail.ink"];
+
+function isLegacyMailSiteUrl(value: string) {
+  const lower = value.toLowerCase();
+  return LEGACY_MAIL_SITE_URLS.some(
+    (legacy) => lower === legacy || lower.startsWith(`${legacy}/`),
+  );
+}
 
 function normalizeMailSiteUrl(value: string) {
   const trimmed = value.trim().replace(/\/+$/, "");
   if (trimmed.toLowerCase().endsWith("/api")) {
-    return trimmed.slice(0, -4).replace(/\/+$/, "") || DEFAULT_MAIL_API_URL;
+    return trimmed.slice(0, -4).replace(/\/+$/, "");
   }
-  const lower = trimmed.toLowerCase();
-  if (!trimmed || lower === "https://api.resend.com" || lower.startsWith("https://api.resend.com/")) {
+  if (!trimmed || isLegacyMailSiteUrl(trimmed)) {
     return DEFAULT_MAIL_API_URL;
   }
   return trimmed;
@@ -277,6 +286,7 @@ export function buildMailSettingsValue(
     accountId: String(serverConfig["mail.account_id"] ?? ""),
     fromName: String(serverConfig["mail.from_name"] ?? ""),
     to: String(serverConfig["mail.to"] ?? ""),
+    verifyTemplateId: String(serverConfig["mail.verify_template_id"] ?? ""),
     notifyComment: toConfigBoolean(serverConfig["mail.notify_comment"], true),
     notifyFriend: toConfigBoolean(serverConfig["mail.notify_friend"], true),
     notifyFeed: toConfigBoolean(serverConfig["mail.notify_feed"], true),
@@ -290,6 +300,7 @@ export function buildMailTestRequest(value: MailSettingsValue) {
     "mail.account_id": value.accountId,
     "mail.from_name": value.fromName,
     "mail.to": value.to,
+    "mail.verify_template_id": value.verifyTemplateId,
   };
 
   if (value.password.trim()) {

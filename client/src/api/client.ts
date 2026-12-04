@@ -688,8 +688,18 @@ class ConfigAPI {
     "mail.account_id"?: string;
     "mail.from_name"?: string;
     "mail.to"?: string;
-  }): Promise<ApiResponse<{ success: boolean; error?: string; details?: string }>> {
+    "mail.verify_template_id"?: string;
+  }): Promise<ApiResponse<{ success: boolean; error?: string; details?: string; templateApplied?: boolean }>> {
     return this.http.post("/api/config/test-mail", body);
+  }
+
+  async mailTemplates(): Promise<ApiResponse<{
+    success: boolean;
+    templates?: Array<{ templateId: number; name: string; subject: string }>;
+    error?: string;
+    details?: string;
+  }>> {
+    return this.http.get("/api/config/mail-templates");
   }
 }
 

@@ -587,6 +587,9 @@ export function Settings() {
               if (updates.to !== undefined) {
                 setConfigValue("server", "mail.to", updates.to);
               }
+              if (updates.verifyTemplateId !== undefined) {
+                setConfigValue("server", "mail.verify_template_id", updates.verifyTemplateId);
+              }
               if (updates.notifyComment !== undefined) {
                 setConfigValue("server", "mail.notify_comment", updates.notifyComment);
               }

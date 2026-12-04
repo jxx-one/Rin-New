@@ -636,27 +636,27 @@
       "title": "Email notifications",
       "enable": {
         "title": "Enable email notifications",
-        "desc": "When enabled, comments, friend applications and new posts are sent through Cloud Mail according to the event switches below."
+        "desc": "When enabled, comments, friend applications and new posts are sent through jxx-mail according to the event switches below."
       },
       "api_url": {
-        "title": "Cloud Mail site URL",
-        "desc": "Enter the base URL of your Cloud Mail deployment, for example https://skymail.ink. Do not include /api."
+        "title": "jxx-mail site URL",
+        "desc": "Enter the base URL of your jxx-mail deployment, for example https://mail.example.com. Do not include /api."
       },
       "email": {
         "title": "Login email",
-        "desc": "The Cloud Mail account email used to obtain the sending token."
+        "desc": "The jxx-mail account email used to obtain the sending token."
       },
       "password": {
         "title": "Login password",
         "set": "Set",
-        "placeholder": "Cloud Mail login password",
+        "placeholder": "jxx-mail login password",
         "placeholder_set": "Leave blank to keep the saved password",
         "desc": "The password is stored in the server config; the client only shows whether it is set."
       },
       "account_id": {
         "title": "Sender account ID",
         "placeholder": "Leave blank to detect automatically",
-        "desc": "When left blank, the account is matched by the login email. If no match is found or several accounts exist, enter the ID from the Cloud Mail account list."
+        "desc": "When left blank, the account is matched by the login email. If no match is found or several accounts exist, enter the ID from the jxx-mail account list."
       },
       "from_name": {
         "title": "Sender name",
@@ -666,6 +666,15 @@
       "to": {
         "title": "Recipient addresses",
         "desc": "Separate multiple recipients with commas or semicolons."
+      },
+      "template": {
+        "title": "Verification email template ID",
+        "desc": "Optional. Create a verification email template in jxx-mail with {{code}}, {{action}}, {{minutes}} and {{siteName}} placeholders. Leave blank to use the built-in email.",
+        "placeholder": "Leave blank to use the built-in email",
+        "load": "Load templates",
+        "loaded": "Loaded {{total}} template(s)",
+        "failed": "Failed to load templates",
+        "savedHint": "Templates are loaded from the saved jxx-mail settings. Save the settings first."
       },
       "events": {
         "title": "Notification events",
@@ -688,6 +697,7 @@
         "desc": "Send a test email to the recipients with the current settings, including unsaved changes.",
         "button": "Send test",
         "success": "Test email submitted",
+        "templateMissing": "The verification template could not be loaded; the built-in email was used.",
         "failed": "Test send failed"
       }
     },
@@ -715,7 +725,7 @@
     "register": {
       "enable": {
         "title": "Enable email registration",
-        "desc": "Configure a working Cloud Mail sender in Mail settings first. Once enabled, new users can register with an email verification code."
+        "desc": "Configure a working jxx-mail sender in Mail settings first. Once enabled, new users can register with an email verification code."
       }
     }
   },

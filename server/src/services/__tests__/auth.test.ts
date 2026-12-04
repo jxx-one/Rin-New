@@ -355,8 +355,9 @@ describe("PasswordAuthService", () => {
   });
 
   describe("POST /auth/register/code - Send email code", () => {
-    it("sends a code through Cloud Mail and stores only its hash", async () => {
+    it("sends a code through jxx-mail and stores only its hash", async () => {
       await serverConfig.set("mail.enabled", "true");
+      await serverConfig.set("mail.api_url", "https://mail.example.com");
       await serverConfig.set("mail.email", "sender@example.com");
       await serverConfig.set("mail.password", "secret");
       await serverConfig.set("mail.account_id", "1");
@@ -520,6 +521,7 @@ describe("PasswordAuthService", () => {
 
     async function configureMail() {
       await serverConfig.set("mail.enabled", "true");
+      await serverConfig.set("mail.api_url", "https://mail.example.com");
       await serverConfig.set("mail.email", "sender@example.com");
       await serverConfig.set("mail.password", "secret");
       await serverConfig.set("mail.account_id", "1");

@@ -191,7 +191,7 @@ export async function consumeEmailVerification(
     return { ok: true };
 }
 
-/** 判断邮件配置是否足以发送验证码：必须启用并配置 Cloud Mail 发件账号。 */
+/** 判断邮件配置是否足以发送验证码：必须启用并配置 jxx-mail 发件账号。 */
 export async function isMailReady(serverConfig: ConfigReader): Promise<boolean> {
     const config = await resolveMailConfig(serverConfig);
     return Boolean(config.enabled && config.apiUrl && config.email && config.password);
@@ -200,7 +200,7 @@ export async function isMailReady(serverConfig: ConfigReader): Promise<boolean> 
 /**
  * 发送验证码邮件。
  *
- * 复用后台已配置的 Cloud Mail 账号，但通过 mail.to 覆盖把收件人改成当前注册/换绑邮箱，
+ * 复用后台已配置的 jxx-mail 账号，但通过 mail.to 覆盖把收件人改成当前注册/换绑邮箱，
  * 不依赖后台“通知收件人”字段。
  */
 export async function sendVerificationEmail(
@@ -222,9 +222,10 @@ export async function sendVerificationEmail(
             ? "重置密码"
             : "更换邮箱";
     const minutes = Math.floor(EMAIL_CODE_TTL_SECONDS / 60);
+    const displaySiteName = siteName || "Rin";
 
     return await sendMail(config, {
-        subject: `【${siteName || "Rin"}】${action}验证码`,
+        subject: `【${displaySiteName}】${action}验证码`,
         html: [
             `<p>你正在${action}，验证码为：</p>`,
             `<p style="font-size:24px;font-weight:700;letter-spacing:4px;">${escapeHtml(code)}</p>`,
@@ -232,5 +233,14 @@ export async function sendVerificationEmail(
             `<p>如果这不是你的操作，请忽略本邮件。</p>`,
         ].join(""),
         text: `你正在${action}，验证码：${code}。验证码 ${minutes} 分钟内有效，仅可使用一次。`,
+        useTemplate: true,
+        templateData: {
+            code,
+            email: to,
+            action,
+            minutes,
+            siteName: displaySiteName,
+            site_name: displaySiteName,
+        },
     });
 }

@@ -41,3 +41,7 @@ queue = "rin-new-tasks"
 max_batch_size = 1
 max_batch_timeout = 5
 
+[[services]]
+binding = "JXX_MAIL"
+service = "jxx-mail"
+

@@ -636,27 +636,27 @@
       "title": "邮件通知",
       "enable": {
         "title": "启用邮件通知",
-        "desc": "开启后，评论、友链申请和新文章发布会按下面的事件开关，通过 Cloud Mail 发送邮件。"
+        "desc": "开启后，评论、友链申请和新文章发布会按下面的事件开关，通过 jxx-mail 发送邮件。"
       },
       "api_url": {
-        "title": "Cloud Mail 站点地址",
-        "desc": "填写你的 Cloud Mail 部署地址，项目地址：https://github.com/maillab/cloud-mail，不要带 /api 路径。例如：https://example.com"
+        "title": "jxx-mail 站点地址",
+        "desc": "填写你的 jxx-mail 部署地址，项目地址：https://github.com/jxx-one/jxx-mail，不要带 /api 路径。例如：https://mail.example.com"
       },
       "email": {
         "title": "登录邮箱",
-        "desc": "Cloud Mail 后台的登录邮箱，用于获取发送令牌。"
+        "desc": "jxx-mail 后台的登录邮箱，用于获取发送令牌。"
       },
       "password": {
         "title": "登录密码",
         "set": "已设置",
-        "placeholder": "Cloud Mail 登录密码",
+        "placeholder": "jxx-mail 登录密码",
         "placeholder_set": "留空则沿用已保存的密码",
         "desc": "密码保存在服务端配置中，前端只显示是否已设置。"
       },
       "account_id": {
         "title": "发件邮箱账号 ID",
         "placeholder": "留空自动识别",
-        "desc": "留空时自动按登录邮箱匹配账号；匹配不到或有多个账号时，请填写 Cloud Mail 账号列表中的 ID。"
+        "desc": "留空时自动按登录邮箱匹配账号；匹配不到或有多个账号时，请填写 jxx-mail 账号列表中的 ID。"
       },
       "from_name": {
         "title": "发件人名称",
@@ -666,6 +666,15 @@
       "to": {
         "title": "收件人地址",
         "desc": "多个收件人用英文逗号或分号分隔。"
+      },
+      "template": {
+        "title": "验证码邮件模板 ID",
+        "desc": "可选。先在 jxx-mail 的「模板」里创建验证码邮件，正文用 {{code}}、{{action}}、{{minutes}}、{{siteName}} 占位；留空则使用内置验证码邮件。",
+        "placeholder": "留空使用内置验证码邮件",
+        "load": "读取模板列表",
+        "loaded": "已读取 {{total}} 个模板",
+        "failed": "读取模板列表失败",
+        "savedHint": "模板列表使用已保存的 jxx-mail 配置，请先保存设置再读取。"
       },
       "events": {
         "title": "通知事件",
@@ -688,6 +697,7 @@
         "desc": "使用当前配置向收件人发送一封测试邮件，未保存的修改也会生效。",
         "button": "发送测试",
         "success": "测试邮件已提交",
+        "templateMissing": "验证码模板读取失败，本次已使用内置邮件内容。",
         "failed": "测试发送失败"
       }
     },
@@ -715,7 +725,7 @@
     "register": {
       "enable": {
         "title": "开放邮箱注册",
-        "desc": "需要先在邮件设置中配置可用的 Cloud Mail 发件账号；开启后新用户可用邮箱验证码注册。"
+        "desc": "需要先在邮件设置中配置可用的 jxx-mail 发件账号；开启后新用户可用邮箱验证码注册。"
       }
     }
   },

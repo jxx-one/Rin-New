@@ -14,7 +14,7 @@ export const CLIENT_CONFIG_DEFAULTS = new Map(
     "theme.color": "#fc466b",
     "comment.enabled": true,
     "login.enabled": true,
-    // 邮箱注册默认关闭；管理员在设置页开启，且必须先配置好 Cloud Mail 发件账号。
+    // 邮箱注册默认关闭；管理员在设置页开启，且必须先配置好 jxx-mail 发件账号。
     "register.enabled": false,
     // Cloudflare Turnstile 人机验证：默认关闭，站点密钥是公开值，可以随前端配置下发。
     "turnstile.enabled": false,
@@ -36,11 +36,12 @@ export const SERVER_CONFIG_DEFAULTS = new Map(
     "webhook.headers": "{}",
     "webhook.body_template": "{\"content\":\"{{message}}\"}",
     "mail.enabled": false,
-    "mail.api_url": "填写你的 Cloud Mail 邮箱地址，格式：https://example.com",
+    "mail.api_url": "",
     "mail.email": "",
     "mail.account_id": "",
     "mail.from_name": "",
     "mail.to": "",
+    "mail.verify_template_id": "",
     "mail.notify_comment": true,
     "mail.notify_friend": true,
     "mail.notify_feed": true,

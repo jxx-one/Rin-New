@@ -636,27 +636,27 @@
       "title": "郵件通知",
       "enable": {
         "title": "啟用郵件通知",
-        "desc": "開啟後，評論、友鏈申請和新文章發佈會按下方的事件開關，透過 Cloud Mail 發送郵件。"
+        "desc": "開啟後，評論、友鏈申請和新文章發佈會按下方的事件開關，透過 jxx-mail 發送郵件。"
       },
       "api_url": {
-        "title": "Cloud Mail 站點位址",
-        "desc": "填寫你的 Cloud Mail 部署位址，例如 https://skymail.ink，不要帶 /api 路徑。"
+        "title": "jxx-mail 站點位址",
+        "desc": "填寫你的 jxx-mail 部署位址，例如 https://mail.example.com，不要帶 /api 路徑。"
       },
       "email": {
         "title": "登入信箱",
-        "desc": "Cloud Mail 後台的登入信箱，用於取得發送權杖。"
+        "desc": "jxx-mail 後台的登入信箱，用於取得發送權杖。"
       },
       "password": {
         "title": "登入密碼",
         "set": "已設定",
-        "placeholder": "Cloud Mail 登入密碼",
+        "placeholder": "jxx-mail 登入密碼",
         "placeholder_set": "留空則沿用已儲存的密碼",
         "desc": "密碼儲存在服務端設定中，前端只顯示是否已設定。"
       },
       "account_id": {
         "title": "寄件信箱帳號 ID",
         "placeholder": "留空自動辨識",
-        "desc": "留空時自動依登入信箱比對帳號；比對不到或有多個帳號時，請填寫 Cloud Mail 帳號列表中的 ID。"
+        "desc": "留空時自動依登入信箱比對帳號；比對不到或有多個帳號時，請填寫 jxx-mail 帳號列表中的 ID。"
       },
       "from_name": {
         "title": "寄件人名稱",
@@ -666,6 +666,15 @@
       "to": {
         "title": "收件人位址",
         "desc": "多個收件人用英文逗號或分號分隔。"
+      },
+      "template": {
+        "title": "驗證碼郵件模板 ID",
+        "desc": "可選。先在 jxx-mail 的「模板」中建立驗證碼郵件，正文用 {{code}}、{{action}}、{{minutes}}、{{siteName}} 佔位；留空則使用內建驗證碼郵件。",
+        "placeholder": "留空使用內建驗證碼郵件",
+        "load": "讀取模板列表",
+        "loaded": "已讀取 {{total}} 個模板",
+        "failed": "讀取模板列表失敗",
+        "savedHint": "模板列表使用已儲存的 jxx-mail 設定，請先儲存設定再讀取。"
       },
       "events": {
         "title": "通知事件",
@@ -688,6 +697,7 @@
         "desc": "使用目前設定向收件人發送一封測試郵件，未儲存的修改也會生效。",
         "button": "發送測試",
         "success": "測試郵件已提交",
+        "templateMissing": "驗證碼模板讀取失敗，本次已使用內建郵件內容。",
         "failed": "測試發送失敗"
       }
     },
@@ -715,7 +725,7 @@
     "register": {
       "enable": {
         "title": "開放電子郵件註冊",
-        "desc": "需要先在郵件設定中設定可用的 Cloud Mail 發件帳號；開啟後新使用者可用電子郵件驗證碼註冊。"
+        "desc": "需要先在郵件設定中設定可用的 jxx-mail 發件帳號；開啟後新使用者可用電子郵件驗證碼註冊。"
       }
     }
   },

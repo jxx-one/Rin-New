@@ -5,7 +5,7 @@ import { adminOnly } from "../core/route-boundaries";
 import { setAIConfig, getAIConfig } from "../utils/db-config";
 import { testAIModel } from "../utils/ai";
 import { notify } from "../utils/webhook";
-import { escapeHtml, resolveMailConfig, sendMail, type MailConfigOverrides } from "../utils/mail";
+import { escapeHtml, listMailTemplates, resolveMailConfig, sendMail, type MailConfigOverrides } from "../utils/mail";
 import {
     buildCombinedConfigResponse,
     buildClientConfigResponse,
@@ -142,8 +142,26 @@ export function ConfigService(): Hono {
         const result = await wrapTime(c, 'mail_test', sendMail(config, {
             subject: "Rin 邮件通知测试",
             html: `<p>这是一封来自 ${escapeHtml(frontendUrl)} 的测试邮件。</p><p>如果你收到它，说明邮件通知配置已经生效。</p>`,
+            useTemplate: true,
+            templateData: {
+                code: "123456",
+                email: config.to,
+                action: "测试邮件",
+                minutes: 10,
+                siteName: "Rin",
+                site_name: "Rin",
+            },
         }));
 
+        return c.json(result, result.success ? 200 : 400);
+    }, { format: 'json' }));
+
+    // GET /config/mail-templates - List templates from the configured jxx-mail account
+    // NOTE: Must be defined BEFORE /:type route to avoid being captured as a type parameter
+    app.get('/mail-templates', adminOnly(async (c: AppContext) => {
+        const serverConfig = c.get('serverConfig');
+        const config = await wrapTime(c, 'mail_config', resolveMailConfig(serverConfig));
+        const result = await wrapTime(c, 'mail_template_list', listMailTemplates(config));
         return c.json(result, result.success ? 200 : 400);
     }, { format: 'json' }));
 

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
+  bindMailFetch,
   buildMailRequest,
   escapeHtml,
-  normalizeCloudMailBaseUrl,
+  listMailTemplates,
+  normalizeJxxMailBaseUrl,
   resolveMailConfig,
   sendEventMail,
   sendMail,
@@ -18,6 +20,7 @@ function createMailConfig(overrides: Partial<MailConfig> = {}): MailConfig {
     accountId: "12",
     fromName: "Rin Blog",
     to: "owner@example.com",
+    verifyTemplateId: "",
     events: { comment: true, friend: true, feed: true },
     ...overrides,
   };
@@ -40,30 +43,37 @@ describe("mail utils", () => {
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
+    bindMailFetch(undefined);
     globalThis.fetch = originalFetch;
   });
 
-  it("resolves stored config with Cloud Mail defaults", async () => {
+  it("resolves stored config with jxx-mail defaults", async () => {
     const config = await resolveMailConfig(createConfigReader({}), {});
     expect(config.enabled).toBe(false);
-    expect(config.apiUrl).toBe("https://skymail.ink");
+    expect(config.apiUrl).toBe("");
     expect(config.email).toBe("");
     expect(config.accountId).toBe("");
     expect(config.events).toEqual({ comment: true, friend: true, feed: true });
   });
 
-  it("normalizes the Cloud Mail base URL", () => {
-    expect(normalizeCloudMailBaseUrl("https://mail.example.com/")).toBe("https://mail.example.com");
-    expect(normalizeCloudMailBaseUrl("https://mail.example.com/api/")).toBe("https://mail.example.com");
-    expect(normalizeCloudMailBaseUrl("https://mail.example.com")).toBe("https://mail.example.com");
+  it("normalizes the jxx-mail base URL", () => {
+    expect(normalizeJxxMailBaseUrl("https://mail.example.com/")).toBe("https://mail.example.com");
+    expect(normalizeJxxMailBaseUrl("https://mail.example.com/api/")).toBe("https://mail.example.com");
+    expect(normalizeJxxMailBaseUrl("https://mail.example.com")).toBe("https://mail.example.com");
   });
 
-  it("ignores the legacy Resend URL stored by the previous mail integration", async () => {
-    const config = await resolveMailConfig(
+  it("ignores legacy Resend and Cloud Mail URLs", async () => {
+    const resend = await resolveMailConfig(
       createConfigReader({ "mail.api_url": "https://api.resend.com/emails" }),
       {},
     );
-    expect(config.apiUrl).toBe("https://skymail.ink");
+    expect(resend.apiUrl).toBe("");
+
+    const cloudMail = await resolveMailConfig(
+      createConfigReader({ "mail.api_url": "https://skymail.ink" }),
+      {},
+    );
+    expect(cloudMail.apiUrl).toBe("");
   });
 
   it("returns an error when required fields are missing", async () => {
@@ -73,14 +83,14 @@ describe("mail utils", () => {
 
     const missingEmail = await sendMail(createMailConfig({ email: "" }), { subject: "x", html: "y" });
     expect(missingEmail.success).toBe(false);
-    expect(missingEmail.error).toBe("Cloud Mail login email is required");
+    expect(missingEmail.error).toBe("jxx-mail login email is required");
 
     const missingPassword = await sendMail(createMailConfig({ password: "" }), { subject: "x", html: "y" });
     expect(missingPassword.success).toBe(false);
-    expect(missingPassword.error).toBe("Cloud Mail password is required");
+    expect(missingPassword.error).toBe("jxx-mail password is required");
   });
 
-  it("builds a Cloud Mail send request with a raw Authorization token", () => {
+  it("builds a jxx-mail send request with a raw Authorization token", () => {
     const request = buildMailRequest(
       createMailConfig({ to: "a@example.com, b@example.com; c@example.com" }),
       { subject: "新评论", html: "<p>hello <strong>world</strong></p>" },
@@ -113,7 +123,7 @@ describe("mail utils", () => {
           email: "admin@example.com",
           password: "secret",
         });
-        return jsonResponse({ code: 200, message: "success", data: { token: "cloud-token" } });
+        return jsonResponse({ code: 200, message: "success", data: { token: "jxx-token" } });
       }
       if (url.endsWith("/api/email/send")) {
         return jsonResponse({ code: 200, message: "success", data: [] });
@@ -129,9 +139,139 @@ describe("mail utils", () => {
     ]);
 
     const headers = calls[1]?.init?.headers as Record<string, string>;
-    expect(headers.Authorization).toBe("cloud-token");
+    expect(headers.Authorization).toBe("jxx-token");
     const sent = JSON.parse(String(calls[1]?.init?.body)) as any;
     expect(sent.accountId).toBe(12);
+  });
+
+  it("routes requests through the JXX_MAIL service binding", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetcher = {
+      fetch: async (input: string, init?: RequestInit) => {
+        calls.push({ url: input, init });
+        if (input.endsWith("/api/login")) {
+          return jsonResponse({ code: 200, data: { token: "binding-token" } });
+        }
+        return jsonResponse({ code: 200, data: [] });
+      },
+    };
+
+    bindMailFetch({ JXX_MAIL: fetcher });
+    globalThis.fetch = (async () => {
+      throw new Error("global fetch must not be used when JXX_MAIL is bound");
+    }) as typeof fetch;
+
+    const result = await sendMail(createMailConfig(), { subject: "x", html: "y" });
+    expect(result.success).toBe(true);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://mail.example.com/api/login",
+      "https://mail.example.com/api/email/send",
+    ]);
+    expect((calls[1]?.init?.headers as Record<string, string>).Authorization).toBe("binding-token");
+  });
+
+  it("fetches the verification template and renders placeholders before sending", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    let sentBody: any;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/api/login")) {
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
+      }
+      if (url.includes("/api/template/detail")) {
+        expect(new URL(url).searchParams.get("templateId")).toBe("5");
+        expect((init?.headers as Record<string, string>).Authorization).toBe("jxx-token");
+        return jsonResponse({
+          code: 200,
+          data: {
+            templateId: 5,
+            subject: "【{{siteName}}】{{action}}验证码",
+            content: "<p>{{siteName}} 验证码：{{code}}</p>",
+            text: "${siteName} 验证码：${code}，{{minutes}} 分钟内有效",
+            attachments: [
+              { filename: "notice.txt", contentType: "text/plain", content: "SGVsbG8=", size: 5 },
+            ],
+          },
+        });
+      }
+      if (url.endsWith("/api/email/send")) {
+        sentBody = JSON.parse(String(init?.body));
+        return jsonResponse({ code: 200, data: [] });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await sendMail(createMailConfig({ verifyTemplateId: "5" }), {
+      subject: "fallback",
+      html: "<p>fallback</p>",
+      useTemplate: true,
+      templateData: { code: "123456", action: "注册账号", minutes: 10, siteName: "Rin & Co" },
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.templateApplied).toBe(true);
+    expect(sentBody.subject).toBe("【Rin & Co】注册账号验证码");
+    expect(sentBody.content).toBe("<p>Rin &amp; Co 验证码：123456</p>");
+    expect(sentBody.text).toBe("Rin & Co 验证码：123456，10 分钟内有效");
+    expect(sentBody.attachments).toEqual([
+      { filename: "notice.txt", content: "SGVsbG8=", contentType: "text/plain", size: 5 },
+    ]);
+  });
+
+  it("falls back to the built-in email when the template cannot be loaded", async () => {
+    let sentBody: any;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/login")) {
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
+      }
+      if (url.includes("/api/template/detail")) {
+        return jsonResponse({ code: 501, message: "template not exist" });
+      }
+      if (url.endsWith("/api/email/send")) {
+        sentBody = JSON.parse(String(init?.body));
+        return jsonResponse({ code: 200, data: [] });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await sendMail(createMailConfig({ verifyTemplateId: "99" }), {
+      subject: "builtin",
+      html: "<p>builtin</p>",
+      useTemplate: true,
+      templateData: { code: "654321" },
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.templateApplied).toBe(false);
+    expect(sentBody.subject).toBe("builtin");
+    expect(sentBody.content).toBe("<p>builtin</p>");
+  });
+
+  it("lists templates from the configured jxx-mail account", async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/login")) {
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
+      }
+      if (url.endsWith("/api/template/list")) {
+        return jsonResponse({
+          code: 200,
+          data: [
+            { templateId: 5, name: "验证码", subject: "验证码邮件" },
+            { name: "no id" },
+          ],
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await listMailTemplates(createMailConfig());
+    expect(result.success).toBe(true);
+    expect(result.templates).toEqual([
+      { templateId: 5, name: "验证码", subject: "验证码邮件" },
+    ]);
   });
 
   it("resolves the account id from the account list when it is not configured", async () => {
@@ -141,10 +281,10 @@ describe("mail utils", () => {
       const url = String(input);
       calls.push(url);
       if (url.endsWith("/api/login")) {
-        return jsonResponse({ code: 200, data: { token: "cloud-token" } });
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
       }
       if (url.includes("/api/account/list")) {
-        expect((init?.headers as Record<string, string>).Authorization).toBe("cloud-token");
+        expect((init?.headers as Record<string, string>).Authorization).toBe("jxx-token");
         return jsonResponse({
           code: 200,
           data: [
@@ -175,7 +315,7 @@ describe("mail utils", () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/api/login")) {
-        return jsonResponse({ code: 200, data: { token: "cloud-token" } });
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
       }
       if (url.includes("/api/account/list")) {
         return jsonResponse({
@@ -213,7 +353,7 @@ describe("mail utils", () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/api/login")) {
-        return jsonResponse({ code: 200, data: { token: "cloud-token" } });
+        return jsonResponse({ code: 200, data: { token: "jxx-token" } });
       }
       return jsonResponse({ code: 400, message: "receive email is required" }, 200);
     }) as typeof fetch;

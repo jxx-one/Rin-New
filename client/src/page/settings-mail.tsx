@@ -30,8 +30,32 @@ export function MailSettings({
 }) {
   const { t } = useTranslation();
   const [testStatus, setTestStatus] = useState<"idle" | "testing" | "success" | "error">("idle");
-  const [testResult, setTestResult] = useState<{ error?: string; details?: string } | null>(null);
+  const [testResult, setTestResult] = useState<{ error?: string; details?: string; templateApplied?: boolean } | null>(null);
+  const [templates, setTemplates] = useState<Array<{ templateId: number; name: string; subject: string }>>([]);
+  const [templateStatus, setTemplateStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
+  const [templateError, setTemplateError] = useState("");
   const { alertUI } = useAlert();
+
+  const handleLoadTemplates = async () => {
+    setTemplateStatus("loading");
+    setTemplateError("");
+    try {
+      const { data, error } = await client.config.mailTemplates();
+      if (error) {
+        setTemplateStatus("error");
+        setTemplateError(error.value || t("settings.mail.template.failed"));
+      } else if (data?.success) {
+        setTemplates(data.templates ?? []);
+        setTemplateStatus("loaded");
+      } else {
+        setTemplateStatus("error");
+        setTemplateError(data?.error || t("settings.mail.template.failed"));
+      }
+    } catch (err) {
+      setTemplateStatus("error");
+      setTemplateError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const handleTestMail = async () => {
     setTestStatus("testing");
@@ -46,7 +70,7 @@ export function MailSettings({
         });
       } else if (data?.success) {
         setTestStatus("success");
-        setTestResult(null);
+        setTestResult(data.templateApplied === false ? { templateApplied: false } : null);
       } else {
         setTestStatus("error");
         setTestResult({
@@ -99,7 +123,7 @@ export function MailSettings({
                     type="text"
                     value={value.apiUrl}
                     onChange={(event) => onChange({ apiUrl: event.target.value })}
-                    placeholder="https://skymail.ink"
+                    placeholder="https://mail.example.com"
                     className={inputClass}
                   />
                 </div>
@@ -174,6 +198,51 @@ export function MailSettings({
                     className={inputClass}
                   />
                   <p className="text-xs text-neutral-500">{t("settings.mail.to.desc")}</p>
+                </div>
+                <div className="space-y-2 lg:col-span-2">
+                  <p className="text-sm font-medium t-primary">{t("settings.mail.template.title")}</p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      list="rin-mail-template-options"
+                      value={value.verifyTemplateId}
+                      onChange={(event) => onChange({ verifyTemplateId: event.target.value })}
+                      placeholder={t("settings.mail.template.placeholder")}
+                      className={`${inputClass} flex-1`}
+                    />
+                    <Button
+                      title={t("settings.mail.template.load")}
+                      onClick={handleLoadTemplates}
+                      disabled={templateStatus === "loading"}
+                      className="shrink-0"
+                    />
+                  </div>
+                  <datalist id="rin-mail-template-options">
+                    {templates.map((template) => (
+                      <option key={template.templateId} value={String(template.templateId)}>
+                        {template.name}
+                        {template.subject ? ` — ${template.subject}` : ""}
+                      </option>
+                    ))}
+                  </datalist>
+                  <p className="text-xs text-neutral-500">
+                    {t("settings.mail.template.desc", {
+                      code: "{{code}}",
+                      action: "{{action}}",
+                      minutes: "{{minutes}}",
+                      siteName: "{{siteName}}",
+                    })}
+                  </p>
+                  {templateStatus === "loaded" && (
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                      {t("settings.mail.template.loaded", { total: templates.length })}
+                    </p>
+                  )}
+                  {templateStatus === "error" && (
+                    <p className="text-xs text-rose-600 dark:text-rose-400">{templateError}</p>
+                  )}
+                  <p className="text-xs text-neutral-400">{t("settings.mail.template.savedHint")}</p>
                 </div>
               </div>
             </SettingsCardBody>
@@ -270,6 +339,11 @@ export function MailSettings({
                 <p className="text-sm font-semibold text-green-700 dark:text-green-300">
                   {t("settings.mail.test.success")}
                 </p>
+                {testResult?.templateApplied === false && (
+                  <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    {t("settings.mail.test.templateMissing")}
+                  </p>
+                )}
               </SettingsCardBody>
             )}
             {testStatus === "error" && testResult && (

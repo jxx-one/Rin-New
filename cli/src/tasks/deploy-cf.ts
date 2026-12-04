@@ -36,14 +36,14 @@ function isQueueAlreadyPresentError(stderr: string) {
 }
 
 /**
- * 部署前自检：wrangler.toml 必须带上 Cloud Mail 的 Service Binding。
+ * 部署前自检：wrangler.toml 必须带上 jxx-mail 的 Service Binding。
  * 同 zone 内 Worker 之间只能走绑定，缺失时线上一定会报 "Too many redirects"，
  * 这里直接让部署失败，而不是静默部署一个坏掉的 Worker。
  */
 async function assertMailServiceBinding() {
   const content = await Bun.file("wrangler.toml").text();
-  if (!content.includes('binding = "CLOUD_MAIL"')) {
-    throw new Error("wrangler.toml 缺少 CLOUD_MAIL 的 [[services]] 绑定，已终止部署");
+  if (!content.includes('binding = "JXX_MAIL"')) {
+    throw new Error("wrangler.toml 缺少 JXX_MAIL 的 [[services]] 绑定，已终止部署");
   }
 }
 
@@ -164,6 +164,8 @@ export async function runCloudflareDeploy(target: "all" | "server" | "client" = 
 
   const dbName = renv("DB_NAME", "rin-new");
   const workerName = renv("WORKER_NAME", "rin-new");
+  // jxx-mail Worker 默认名为 jxx-mail；部署名不同时用 JXX_MAIL_SERVICE 覆盖。
+  const jxxMailService = env("JXX_MAIL_SERVICE", "jxx-mail");
   const taskQueueName = env("TASK_QUEUE_NAME", env("AI_SUMMARY_QUEUE_NAME", `${workerName}-tasks`)) ?? `${workerName}-tasks`;
   const r2BucketName = env("R2_BUCKET_NAME", "");
   const s3Endpoint = env("S3_ENDPOINT", "");
@@ -277,11 +279,11 @@ export async function runCloudflareDeploy(target: "all" | "server" | "client" = 
   await $`echo ${buildWranglerQueueConfig(taskQueueName, preview)} >> wrangler.toml`.quiet();
 
   // 同 zone 内 Worker 之间只能通过 Service Binding 通信，
-  // 否则博客 Worker 调用挂在 Route 上的 cloud-mail 会被边缘 302 成 "Too many redirects"。
+  // 否则博客 Worker 调用挂在 Route 上的 jxx-mail 会被边缘 302 成 "Too many redirects"。
   await $`echo ${stripIndent(`
     [[services]]
-    binding = "CLOUD_MAIL"
-    service = "cloud-mail"
+    binding = "JXX_MAIL"
+    service = "${jxxMailService}"
   `)} >> wrangler.toml`.quiet();
 
   if (r2BucketName) {
